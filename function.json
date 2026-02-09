@@ -1,6 +1,6 @@
 {
   "type": "vector.function",
-  "description": "Ranks YC applications by founder passion and authenticity. Evaluates whether founders have burning need to solve their problem or are making a calculated bet. Analyzes founder backgrounds, founder videos, demo videos, and written responses across multiple dimensions including first-person experience depth, solution journey evidence, time investment, video emotional authenticity, language authenticity, and motivation sequencing. Returns probability distribution where higher scores indicate founders with stronger authentic passion and burning need.",
+  "description": "Ranks YC applications by founder passion and authenticity. Evaluates whether founders have burning need vs calculated bet. Analyzes founder videos, backgrounds, and written responses. Returns probability distribution where higher scores indicate stronger authentic passion.",
   "input_schema": {
     "type": "object",
     "description": "Input for ranking YC applications by founder passion and authenticity",
