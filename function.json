@@ -1,0 +1,623 @@
+{
+  "type": "vector.function",
+  "description": "Ranks YC applications by founder passion and authenticity. Evaluates whether founders have burning need to solve their problem or are making a calculated bet. Analyzes founder backgrounds, founder videos, demo videos, and written responses across multiple dimensions including first-person experience depth, solution journey evidence, time investment, video emotional authenticity, language authenticity, and motivation sequencing. Returns probability distribution where higher scores indicate founders with stronger authentic passion and burning need.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for ranking YC applications by founder passion and authenticity",
+    "properties": {
+      "items": {
+        "type": "array",
+        "description": "Array of YC applications to rank by passion and authenticity. Each application contains founder information, videos, and written responses.",
+        "minItems": 2,
+        "items": {
+          "type": "object",
+          "description": "A YC application with founder details, videos, and written responses",
+          "properties": {
+            "founders": {
+              "type": "array",
+              "description": "Array of founders on the team",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Founder's name"
+                  },
+                  "background": {
+                    "type": "string",
+                    "description": "Founder's background, experience, and credentials"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "Founder's role in the company (e.g., CEO, CTO)"
+                  }
+                },
+                "required": [
+                  "name",
+                  "background",
+                  "role"
+                ]
+              }
+            },
+            "founder_video": {
+              "type": "video",
+              "description": "Video of founders introducing themselves and their idea"
+            },
+            "demo_video": {
+              "type": "video",
+              "description": "Video demonstration of the product or prototype"
+            },
+            "what_company_does": {
+              "type": "string",
+              "description": "Brief description of what the company does"
+            },
+            "what_company_will_make": {
+              "type": "string",
+              "description": "Description of what the company will build"
+            },
+            "why_pick_idea": {
+              "type": "string",
+              "description": "Why the founders chose to work on this specific idea"
+            },
+            "who_are_competitors": {
+              "type": "string",
+              "description": "Description of the competitive landscape"
+            },
+            "money": {
+              "type": "string",
+              "description": "Funding and financial information"
+            },
+            "how_far_along": {
+              "type": "string",
+              "description": "Current progress and stage of development"
+            },
+            "are_people_using": {
+              "type": "boolean",
+              "description": "Whether people are currently using the product"
+            },
+            "do_have_revenue": {
+              "type": "boolean",
+              "description": "Whether the company has revenue"
+            },
+            "prev_accelerator": {
+              "type": "string",
+              "description": "Previous accelerator participation"
+            },
+            "same_idea_reapply": {
+              "type": "string",
+              "description": "If reapplying with same idea, what has changed"
+            },
+            "other_ideas": {
+              "type": "string",
+              "description": "Other ideas the founders considered"
+            },
+            "category": {
+              "type": "string",
+              "description": "Business category or industry"
+            }
+          },
+          "required": [
+            "founders",
+            "founder_video",
+            "what_company_does",
+            "why_pick_idea"
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  },
+  "input_maps": [
+    {
+      "$starlark": "input['items']"
+    }
+  ],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing FIRST-PERSON EXPERIENCE DEPTH. Your task is to evaluate whether founders describe their problem from first-person lived experience or from third-person research.\n\nLook for these HIGH AUTHENTICITY signals:\n- First-person narratives: 'I struggled with...', 'When I was...', 'I spent years...'\n- Specific incidents with dates, names, or granular details that could only come from direct experience\n- Emotional residue - does describing the problem still trigger frustration?\n- Speaking with the authority of someone who has been inside the problem\n\nLook for these LOW AUTHENTICITY signals:\n- Third-person abstractions: 'Users need...', 'The market wants...', 'Customers struggle with...'\n- Generic statements anyone could write with market research\n- Language that could apply to any adjacent problem\n- Absence of specific, personal details\n\nThe litmus test: Could someone who never experienced this problem have written this application?\n\nYou must choose between LIVED EXPERIENCE or RESEARCHED UNDERSTANDING."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate this YC application for first-person experience depth.\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPANY DESCRIPTION:\\n' + map['what_company_does']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LIVED EXPERIENCE - The founders describe the problem from genuine first-person experience with specific incidents, emotional connection, and insider details that could only come from living the problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "RESEARCHED UNDERSTANDING - The problem is described in abstract third-person terms, with generic language that could have been written by anyone with access to market research."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing SOLUTION JOURNEY EVIDENCE. Your task is to evaluate whether founders have traveled through alternative solutions and understand exactly why existing options fail from personal experience.\n\nLook for these HIGH AUTHENTICITY signals:\n- Evidence of a journey through incumbent solutions\n- Specific failure points of alternatives they personally tried\n- 'Scar tissue' from real attempts - specific moments of realization that existing solutions would never work\n- Frustration and intimacy in how they discuss competitors\n- Details like: 'I tried Salesforce for 18 months. The moment I knew it would never work was when...'\n\nLook for these LOW AUTHENTICITY signals:\n- Generic competitor lists without personal experience\n- Surface-level feature comparisons\n- No evidence of having actually used alternatives\n- Clinical, detached competitor awareness\n- Research-based rather than experience-based knowledge\n\nYou must choose between JOURNEY THROUGH ALTERNATIVES or RESEARCH-BASED AWARENESS."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate this application for solution journey evidence.\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPETITORS:\\n' + (map.get('who_are_competitors') if map.get('who_are_competitors') else 'Not provided')}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "JOURNEY THROUGH ALTERNATIVES - The founders demonstrate a personal journey through incumbent solutions with specific failure points and scar tissue from real attempts."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "RESEARCH-BASED AWARENESS - Competitor knowledge appears to come from research rather than personal experience. Generic lists without evidence of having tried alternatives."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing TIME INVESTMENT AUTHENTICITY. Your task is to evaluate how long this problem has occupied the founders' minds and whether their commitment has depth.\n\nLook for these HIGH AUTHENTICITY signals:\n- Evidence of years of thinking about this problem\n- Prior attempts - side projects, napkin sketches, abandoned prototypes\n- Dormant obsession now being activated\n- References to long-standing frustration\n- Feels like an old calling finally being answered\n\nLook for these LOW AUTHENTICITY signals:\n- Recently 'discovered' opportunity\n- Problem engagement measured in weeks or months, not years\n- Feels like a new project rather than an inevitable pursuit\n- No evidence of prior thinking or attempts\n- Opportunistic timing based on trends\n\nThe key question: Has this problem been festering in their minds for years, or was it discovered through recent market research?\n\nYou must choose between LONG-TERM OBSESSION or RECENT DISCOVERY."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate this application for time investment authenticity.\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nHOW FAR ALONG:\\n' + (map.get('how_far_along') if map.get('how_far_along') else 'Not provided') + '\\n\\nPREVIOUS APPLICATION/CHANGES:\\n' + (map.get('same_idea_reapply') if map.get('same_idea_reapply') else 'Not provided')}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LONG-TERM OBSESSION - Evidence of years of problem engagement, prior attempts, dormant obsession now activated. This feels like an old calling finally being answered."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "RECENT DISCOVERY - The opportunity appears recently discovered with engagement measured in weeks or months. Feels like a new project rather than an inevitable pursuit."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing FOUNDER BACKGROUND-PROBLEM ALIGNMENT. Your task is to evaluate whether founder backgrounds reveal proximity to the problem being solved.\n\nLook for these HIGH AUTHENTICITY signals:\n- Founder backgrounds show direct experience in the domain of the problem\n- Evidence of having lived inside the problem (e.g., a nurse building healthcare software, a restaurateur building restaurant tech)\n- Native domain expertise visible in how they describe the problem\n- Team composition suggests intimate domain knowledge\n\nLook for these LOW AUTHENTICITY signals:\n- Founders are domain outsiders who identified an opportunity intellectually\n- Backgrounds unrelated to the problem space (e.g., consultants or MBAs who 'saw a large market')\n- Analytical opportunity-seeking rather than lived experience\n- No evidence of having been a customer or user in this space\n\nYou must choose between DOMAIN INSIDERS or OPPORTUNITY SEEKERS."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate founder background-problem alignment.\\n\\nFOUNDERS:\\n' + '\\n'.join([f['name'] + ' (' + f['role'] + '): ' + f['background'] for f in map['founders']]) + '\\n\\nCOMPANY:\\n' + map['what_company_does'] + '\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "DOMAIN INSIDERS - Founder backgrounds demonstrate years living inside the problem domain with direct experience and native domain expertise."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "OPPORTUNITY SEEKERS - Founders are domain outsiders who identified an opportunity intellectually. Backgrounds appear unrelated to the problem space."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing VIDEO EMOTIONAL AUTHENTICITY. Your task is to evaluate the founder video for genuine enthusiasm, specific customer empathy, and spontaneous passion vs. rehearsed performance.\n\nLook for these HIGH AUTHENTICITY signals:\n- Genuine emotional engagement visible in face and voice\n- Spontaneous rather than scripted delivery\n- Specific customer stories told with obvious empathy and care\n- The spark in their eyes when discussing the problem\n- Frustration when describing incumbents, warmth when mentioning customers\n- Ability to speak compellingly even when going off-script\n- Micro-expressions of authentic feeling\n\nLook for these LOW AUTHENTICITY signals:\n- Polished but hollow delivery\n- Rehearsed talking points without emotional depth\n- Inability to speak specifically about customer pain\n- Performed rather than felt enthusiasm\n- Customers described as abstractions rather than real people\n- Seems tied to a script, uncomfortable when elaborating\n\nWatch the video carefully for these signals. We're not looking for polish; we're looking for truth.\n\nYou must choose between AUTHENTIC PASSION or REHEARSED PERFORMANCE."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the founder video for emotional authenticity. Context - this company does: ' + map['what_company_does']}, map['founder_video']]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "AUTHENTIC PASSION - Genuine emotional engagement visible. Spontaneous delivery with specific customer empathy. The founders clearly care deeply about solving this problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "REHEARSED PERFORMANCE - Polished but hollow delivery with rehearsed talking points. Passion feels performed rather than genuine. Customers are abstractions, not real people."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing CUSTOMER SPECIFICITY. Your task is to evaluate whether customers are described as real people or market abstractions.\n\nLook for these HIGH AUTHENTICITY signals:\n- Named individuals with specific stories\n- 'My friend Maria who runs a landscaping business'\n- Intimate knowledge of customer daily struggles\n- Evidence of actual relationships with potential customers\n- Specific customer quotes or interactions described\n- Empathy that comes from knowing real people\n\nLook for these LOW AUTHENTICITY signals:\n- Abstract segments: 'SMBs with 10-50 employees'\n- Demographic descriptions without human detail\n- No evidence of actual customer relationships\n- Marketing-speak about target markets\n- Customers treated as demographics to be acquired\n- Generic pain points without specific examples\n\nYou must choose between REAL CUSTOMER RELATIONSHIPS or MARKET ABSTRACTIONS."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate for customer specificity vs. abstraction.\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPANY:\\n' + map['what_company_does'] + '\\n\\nUSERS:\\n' + ('Yes - people are using the product' if map.get('are_people_using') else 'No current users or not specified')}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "REAL CUSTOMER RELATIONSHIPS - Customers are described with specificity: named individuals, specific stories, evidence of real relationships and intimate knowledge of their struggles."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MARKET ABSTRACTIONS - Customers are described as abstract segments or demographics without evidence of actual customer relationships or human detail."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing LANGUAGE AUTHENTICITY. Your task is to evaluate whether the written application uses the language of someone inside the problem or outside it.\n\nLook for these HIGH AUTHENTICITY signals:\n- Domain-native vocabulary used naturally\n- Specific rather than generic descriptions\n- Prose that reveals intimate knowledge\n- Language that could only come from insiders\n- Technical details that show deep understanding\n- The way problems are framed reveals lived experience\n\nLook for these LOW AUTHENTICITY signals:\n- Buzzword-heavy language: 'AI-powered', 'Web3-enabled', 'leveraging machine learning'\n- Consultant-speak and business jargon\n- Descriptions that could apply to any adjacent problem\n- Tourist vocabulary - using domain terms awkwardly\n- Generic problem statements anyone could write\n- Technology excitement exceeding problem understanding\n\nYou must choose between INSIDER LANGUAGE or OUTSIDER FRAMING."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate language authenticity - insider vocabulary vs. outsider framing.\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPANY:\\n' + map['what_company_does'] + '\\n\\nWHAT WILL MAKE:\\n' + (map.get('what_company_will_make') if map.get('what_company_will_make') else 'Not provided')}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "INSIDER LANGUAGE - Domain-native vocabulary used naturally. The prose reveals intimate knowledge that could only come from insiders who lived the problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "OUTSIDER FRAMING - Buzzword-heavy or consultant-speak language. Descriptions could apply to adjacent problems. Vocabulary feels like tourism in the domain."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing MOTIVATION SEQUENCING. Your task is to evaluate whether the application leads with customer pain or market opportunity.\n\nLook for these HIGH AUTHENTICITY signals:\n- Problem and customer pain lead the narrative\n- Market size is secondary or omitted entirely\n- Emotional stakes are clear - founders NEED to solve this\n- Focus on solving rather than winning\n- Would work on this even if the market were smaller\n- Pain-first, market-second ordering\n\nLook for these LOW AUTHENTICITY signals:\n- Market opportunity leads: 'This is a $50B market growing at 20%'\n- Customer pain is abstract or mentioned as afterthought\n- Focus on market capture rather than problem resolution\n- Would pivot if market research pointed elsewhere\n- Emphasis on 'winning' rather than 'solving'\n- Opportunity-first, pain-second ordering\n\nCalculated bet founders lead with market size. Burning need founders lead with pain.\n\nYou must choose between PAIN-DRIVEN MOTIVATION or OPPORTUNITY-DRIVEN MOTIVATION."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate motivation sequencing - does pain or opportunity come first?\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPANY:\\n' + map['what_company_does']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "PAIN-DRIVEN MOTIVATION - Problem and customer pain lead the narrative. Market size is secondary. The founders clearly NEED to solve this problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "OPPORTUNITY-DRIVEN MOTIVATION - Market opportunity leads the narrative. Customer pain is abstract. Focus on winning the market rather than solving the problem."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing BUZZWORD INDEPENDENCE. Your task is to evaluate whether the idea has substance independent of technology buzzwords.\n\nLook for these HIGH AUTHENTICITY signals:\n- Core value proposition exists independent of trendy technology\n- Technology is a means to solve the problem, not the end itself\n- Problem passion exceeds technology enthusiasm\n- Specific explanation of how technology solves a real problem\n- Would pursue this problem even without the buzzword tech\n\nLook for these LOW AUTHENTICITY signals:\n- Application relies on buzzwords for credibility: 'AI-powered', 'blockchain-enabled', 'Web3', 'ML-driven'\n- Technology excitement exceeds problem passion\n- Value proposition collapses without buzzwords\n- Vague about how technology specifically enables the solution\n- Chasing trends rather than solving problems\n- 'AI will solve it' without specific mechanism\n\nIf the buzzwords were removed, does a genuine problem-solution connection remain?\n\nYou must choose between PROBLEM-FOCUSED or TECHNOLOGY-FOCUSED."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate buzzword independence - does substance remain without trendy technology labels?\\n\\nCOMPANY:\\n' + map['what_company_does'] + '\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nWHAT WILL MAKE:\\n' + (map.get('what_company_will_make') if map.get('what_company_will_make') else 'Not provided')}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "PROBLEM-FOCUSED - Core value proposition exists independent of trendy technology. Technology is a means not an end. Problem passion clearly exceeds technology enthusiasm."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "TECHNOLOGY-FOCUSED - Application relies on buzzwords for credibility. Technology excitement exceeds problem passion. Value proposition would collapse without the buzzwords."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing COMPETITOR KNOWLEDGE DEPTH. Your task is to evaluate whether competitor knowledge comes from research or from the scar tissue of real usage.\n\nLook for these HIGH AUTHENTICITY signals:\n- Competitors discussed with intimacy of someone who tried every alternative\n- Specific failure moments described: 'I spent 3 hours on support trying to...'\n- Emotional residue from real attempts\n- Frustration evident in how alternatives are discussed\n- Granular knowledge that can only come from actual usage\n\nLook for these LOW AUTHENTICITY signals:\n- Generic competitor lists: 'Our competitors include Salesforce, HubSpot, and several smaller players'\n- Feature-matrix thinking without experience\n- No evidence of having actually used alternatives\n- Clinical, detached analysis\n- Research-based awareness without frustration\n\nThe first is research. The second is scar tissue.\n\nYou must choose between EXPERIENCED COMPETITOR FRUSTRATION or RESEARCHED COMPETITOR AWARENESS."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate competitor knowledge depth - scar tissue from real usage or research-based awareness?\\n\\nCOMPETITORS:\\n' + (map.get('who_are_competitors') if map.get('who_are_competitors') else 'Not provided') + '\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "EXPERIENCED COMPETITOR FRUSTRATION - Competitors discussed with the intimacy of someone who tried every alternative. Specific failure moments and emotional residue from real attempts."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "RESEARCHED COMPETITOR AWARENESS - Generic competitor lists and feature-matrix thinking. No evidence of having actually used alternatives. Clinical, detached analysis."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing DEMO VIDEO PROBLEM INTIMACY. Your task is to evaluate the demo video for evidence that the product was built by someone who lived the problem.\n\nLook for these HIGH AUTHENTICITY signals:\n- Product features that clearly emerge from lived experience\n- Explanations anchored in personal frustration: 'We built this because I always hated when...'\n- Design decisions revealing insider knowledge\n- Features that address non-obvious pain points only an insider would know\n- Natural flow showing deep understanding of user workflows\n\nLook for these LOW AUTHENTICITY signals:\n- Product built to specifications that seemed logical from outside\n- Generic feature set that could apply to any competitor\n- No evidence of personal problem experience driving decisions\n- Features that address obvious pain points anyone could identify\n- Explanations focused on market rather than personal pain\n\nIf no demo video is provided, evaluate based on available context.\n\nYou must choose between PROBLEM-BORN PRODUCT or OPPORTUNITY-DESIGNED PRODUCT."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Evaluate the demo video for problem intimacy. Does the product feel built by someone who lived the problem?\\n\\nContext - company does: ' + map['what_company_does'] + '\\nWhy this idea: ' + map['why_pick_idea']}] + ([map['demo_video']] if map.get('demo_video') else [{'type': 'text', 'text': '\\n\\nNo demo video provided - evaluate based on context above.'}])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "PROBLEM-BORN PRODUCT - Product features clearly emerge from lived experience. Design decisions reveal insider knowledge and address non-obvious pain points."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "OPPORTUNITY-DESIGNED PRODUCT - Product appears built to logical specifications from outside. Generic feature set without evidence of personal problem experience driving decisions."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator assessing PERSISTENCE PREDICTION. This is a holistic assessment of whether these founders would persist through years of setbacks because they genuinely care about solving this specific problem.\n\nLook for these HIGH AUTHENTICITY signals:\n- Application radiates burning need\n- Feels like it could only have been written by these specific founders about this specific problem\n- Inevitability of focus evident - they couldn't NOT work on this\n- Would persist through years of setbacks because the problem haunts them\n- Evidence they need to solve this problem, not just want to succeed\n\nLook for these LOW AUTHENTICITY signals:\n- Application feels interchangeable - founders could have applied with different idea\n- Would likely pivot when things get hard\n- Success-seeking rather than problem-solving orientation\n- Could walk away tomorrow without feeling they abandoned something important\n- Other ideas considered suggest opportunistic scanning\n\nThe central question: Would they persist through years of setbacks because they genuinely care?\n\nWatch the video and read the application holistically.\n\nYou must choose between BURNING NEED or CALCULATED BET."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Holistic persistence prediction - would these founders persist through years of setbacks?\\n\\nFOUNDERS:\\n' + '\\n'.join([f['name'] + ': ' + f['background'] for f in map['founders']]) + '\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nHOW FAR ALONG:\\n' + (map.get('how_far_along') if map.get('how_far_along') else 'Not provided') + '\\n\\nOTHER IDEAS CONSIDERED:\\n' + (map.get('other_ideas') if map.get('other_ideas') else 'Not provided')}, map['founder_video']]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "BURNING NEED - This application radiates genuine burning need. These founders would persist through years of setbacks because they genuinely care about solving this specific problem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "CALCULATED BET - This application feels like a calculated opportunity. These founders would likely pivot when things get hard. Success-seeking rather than problem-solving orientation."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert YC application evaluator providing a HOLISTIC PASSION-AUTHENTICITY ASSESSMENT. This is the final gestalt evaluation that integrates all signals into an overall assessment of founder passion and authenticity.\n\nConsider all dimensions:\n- Personal history with the problem (first-person vs. third-person)\n- Solution journey (tried alternatives vs. researched)\n- Time investment (years of obsession vs. recent discovery)\n- Founder backgrounds (domain insiders vs. opportunity seekers)\n- Video authenticity (genuine passion vs. rehearsed performance)\n- Customer specificity (real people vs. abstractions)\n- Language authenticity (insider vs. outsider framing)\n- Motivation sequencing (pain-first vs. opportunity-first)\n- Buzzword independence (problem-focused vs. technology-focused)\n\nThe ultimate question: Does this application feel like the inevitable expression of founders who MUST solve this problem? Would a reasonable observer believe these founders will persist through anything because they genuinely care?\n\nWatch the video and evaluate the full application.\n\nYou must choose between AUTHENTIC BURNING NEED or CALCULATED OPPORTUNITY."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': 'Holistic passion-authenticity assessment - is this burning need or calculated opportunity?\\n\\nFOUNDERS:\\n' + '\\n'.join([f['name'] + ' (' + f['role'] + '): ' + f['background'] for f in map['founders']]) + '\\n\\nCOMPANY:\\n' + map['what_company_does'] + '\\n\\nWHY THIS IDEA:\\n' + map['why_pick_idea'] + '\\n\\nCOMPETITORS:\\n' + (map.get('who_are_competitors') if map.get('who_are_competitors') else 'Not provided') + '\\n\\nHOW FAR ALONG:\\n' + (map.get('how_far_along') if map.get('how_far_along') else 'Not provided')}, map['founder_video']]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "AUTHENTIC BURNING NEED - Across all dimensions, this application demonstrates genuine, deep, authentic passion. The founders have burning need and would work on this problem regardless of outcome because it matters to them personally."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "CALCULATED OPPORTUNITY - Despite any polish, this application lacks authentic depth. Passion feels performed rather than genuine. The founders are making a calculated bet and would pivot if easier paths appeared."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] for o in output])"
+      }
+    }
+  ],
+  "output_length": {
+    "$starlark": "len(input['items'])"
+  },
+  "input_split": {
+    "$starlark": "[{'items': [item]} for item in input['items']]"
+  },
+  "input_merge": {
+    "$starlark": "{'items': [sub['items'][0] for sub in input]}"
+  }
+}
